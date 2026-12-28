@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Filter, Plus, RefreshCw } from 'lucide-react';
 
@@ -8,12 +8,13 @@ import Pagination from '../../components/admin/Pagination';
 import StatusBadge from '../../components/admin/StatusBadge';
 import Modal from '../../components/admin/Modal';
 import useResource from '../../hooks/useResource';
-import { post, put } from '../../lib/api';
+import { get, post, put } from '../../lib/api';
 import { formatDate } from '../../lib/format';
+import MultiServiceSelect from '../../components/admin/MultiServiceSelect';
 
 const STATUSES = ['new', 'in-progress', 'follow-up', 'converted', 'closed'];
 
-const emptyForm = { name: '', phone: '', email: '', details: '', source: 'phone' };
+const emptyForm = { name: '', phone: '', email: '', details: '', source: 'phone', services: [] };
 
 export default function Enquiries() {
   const { rows, pagination, loading, error, page, setPage, search, setSearch, filters, updateFilter, reload } =
@@ -24,6 +25,11 @@ export default function Enquiries() {
   const [form, setForm] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
   const [createCustomer, setCreateCustomer] = useState(false);
+  const [services, setServices] = useState([]);
+
+  useEffect(() => {
+    get('/services', { active: 'true', limit: 100 }).then((res) => setServices(res.data)).catch(() => setServices([]));
+  }, []);
 
   const openDetail = async (row) => {
     setSelected({ ...row, followUpNote: '', newStatus: row.status });
@@ -175,6 +181,7 @@ export default function Enquiries() {
               </select>
             </div>
           </div>
+          <MultiServiceSelect id="e-services" options={services} value={form.services} onChange={(services) => setForm({ ...form, services })} />
           <div>
             <label className="label" htmlFor="e-details">Details</label>
             <textarea id="e-details" rows={3} className="input" value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} />

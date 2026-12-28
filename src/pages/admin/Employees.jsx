@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Eye, Pencil, Plus, RefreshCw, UserX, UserCheck } from 'lucide-react';
+import { Eye, Pencil, Plus, RefreshCw, UserX, UserCheck, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import PageHeader from '../../components/admin/PageHeader';
@@ -9,7 +9,7 @@ import Pagination from '../../components/admin/Pagination';
 import Modal from '../../components/admin/Modal';
 import StatusBadge from '../../components/admin/StatusBadge';
 import useResource from '../../hooks/useResource';
-import { post, put } from '../../lib/api';
+import { get, post, put } from '../../lib/api';
 import { formatDate, toDateInput } from '../../lib/format';
 
 const emptyForm = { name: '', phone: '', email: '', designation: '', joiningDate: '', dateOfBirth: '', address: '', aadhaar: '', notes: '', active: true, password: '' };
@@ -21,6 +21,9 @@ export default function Employees() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
+  const [performerPeriod, setPerformerPeriod] = useState('month');
+  const [performers, setPerformers] = useState([]);
+  useEffect(() => { get(`/employees/top-performers?period=${performerPeriod}`).then((res) => setPerformers(res.data.performers || [])).catch(() => setPerformers([])); }, [performerPeriod]);
 
   const startCreate = () => {
     setEditing(null);
@@ -116,6 +119,11 @@ export default function Employees() {
           <Plus className="h-4 w-4" /> Add Employee
         </button>
       </PageHeader>
+
+      <section className="mb-6 rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50 to-white p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-lg font-bold text-navy"><Trophy className="h-5 w-5 text-amber-500"/>Top performers</h2><p className="text-sm text-navy/55">Ranked by admin approved appointment closures.</p></div><div className="flex gap-1 rounded-xl bg-white p-1 shadow-sm">{[['week','Week'],['month','Month'],['quarter','Quarter'],['year','Year']].map(([value,label])=><button key={value} className={`min-h-9 rounded-lg px-2.5 text-xs font-semibold sm:px-3 ${performerPeriod===value?'bg-navy text-white':'text-navy/60 hover:bg-mist'}`} onClick={()=>setPerformerPeriod(value)}>{label}</button>)}</div></div>
+        {performers.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{performers.map((item,index)=><Link key={item._id} to={`/admin/employees/${item._id}`} className="flex min-h-20 items-center gap-3 rounded-xl border border-navy/5 bg-white p-3 shadow-sm"><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${index===0?'bg-amber-100 text-amber-700':'bg-mist text-navy/65'}`}>{index===0?<Trophy className="h-5 w-5"/>:<span className="font-bold">{index+1}</span>}</span><span className="min-w-0 flex-1"><span className="block truncate font-semibold text-navy">{item.name}</span><span className="block truncate text-xs text-navy/50">{item.designation||item.employeeId}</span></span><span className="text-right"><b className="block text-xl text-royal">{item.closedAppointments}</b><span className="text-[10px] uppercase text-navy/45">closed</span></span></Link>)}</div> : <div className="rounded-xl border border-dashed border-navy/15 bg-white/70 p-5 text-center text-sm text-navy/50">No approved closures for this period yet.</div>}
+      </section>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <input

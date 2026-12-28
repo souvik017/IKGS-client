@@ -1,18 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
-import { post } from '../../lib/api';
+import { get, post } from '../../lib/api';
+import MultiServiceSelect from '../admin/MultiServiceSelect';
 
 export default function EnquiryForm() {
+  const [services, setServices] = useState([]);
   const [reference, setReference] = useState(null);
   const [submitError, setSubmitError] = useState(null);
   const {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm();
+
+  useEffect(() => { get('/public/services').then((res) => setServices(res.data.services)).catch(() => setServices([])); }, []);
 
   const onSubmit = async (values) => {
     setSubmitError(null);
@@ -98,6 +104,10 @@ export default function EnquiryForm() {
             </p>
           ) : null}
         </div>
+      </div>
+
+      <div>
+        <MultiServiceSelect id="en-services" options={services} value={watch('services') || []} onChange={(selected) => setValue('services', selected, { shouldDirty: true })} />
       </div>
 
       <div>

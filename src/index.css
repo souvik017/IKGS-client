@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+.word-tool { min-height: 2rem; border-radius: .3rem; padding: .25rem .5rem; font-size: .75rem; color: #1f2937; }
+.word-tool:hover { background: #eff6ff; }
+.word-select { min-height: 2rem; max-width: 10rem; border: 1px solid #d1d5db; border-radius: .3rem; padding: .25rem .4rem; font-size: .75rem; background: #fff; }
+.word-color { width: 1.8rem; height: 1.8rem; cursor: pointer; }
+.quotation-editor-content { max-height: 65dvh; overflow: auto; padding: 1.25rem; }
+.quotation-editor-content .tiptap { box-sizing: border-box; width: min(100%, 794px); min-height: 1123px; margin: 0 auto; padding: 78px 76px; outline: none; background: #fff; color: #111827; line-height: 1.65; box-shadow: 0 2px 14px rgba(15, 23, 42, .15); }
+.quotation-editor-content .tiptap h1 { font-size: 2rem; font-weight: 700; }
+.quotation-editor-content .tiptap h2 { font-size: 1.5rem; font-weight: 700; }
+.quotation-editor-content .tiptap h3 { font-size: 1.2rem; font-weight: 700; }
+.quotation-editor-content .tiptap ul { list-style: disc; padding-left: 1.5rem; }
+.quotation-editor-content .tiptap ol { list-style: decimal; padding-left: 1.5rem; }
+.quotation-editor-content .tiptap blockquote { border-left: 3px solid #94a3b8; margin-left: 0; padding-left: 1rem; color: #475569; }
+.quotation-editor-content .tiptap table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.quotation-editor-content .tiptap td, .quotation-editor-content .tiptap th { border: 1px solid #cbd5e1; padding: .4rem; }
+.quotation-editor-content .tiptap img { max-width: 100%; height: auto; }
+@media (max-width: 640px) { .quotation-editor-content { padding: .5rem; } .quotation-editor-content .tiptap { min-height: 78vh; padding: 1.25rem; } }
+
 /* ---------------------------------------------------------------------------
    Design tokens (mirrored in tailwind.config.js)
    --------------------------------------------------------------------------- */

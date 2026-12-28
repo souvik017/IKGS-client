@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowDownCircle, ArrowUpCircle, Package, RefreshCw } from 'lucide-react';
+import { ArrowDownCircle, ArrowUpCircle, Package, RefreshCw, Download, FileSpreadsheet } from 'lucide-react';
 
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable';
@@ -31,6 +31,7 @@ export default function Inventory() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPages, setHistoryPages] = useState(1);
   const [historyType, setHistoryType] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
 
   const startCreate = () => {
     setEditing(null);
@@ -108,6 +109,28 @@ export default function Inventory() {
     catch (err) { toast.error(err.message); }
   };
   const viewHistory = async () => { setHistoryOpen(true); await loadHistory(1,historyType); };
+  const exportHistory = async () => {
+    setExportBusy(true);
+    try {
+      const first = await get('/inventory/movements', { limit: 100, page: 1, type: historyType || undefined });
+      const all = [...(first.data || [])];
+      for (let page = 2; page <= (first.pagination?.pages || 1); page += 1) {
+        const result = await get('/inventory/movements', { limit: 100, page, type: historyType || undefined });
+        all.push(...(result.data || []));
+      }
+      const fields = ['Date', 'Item', 'Type', 'Quantity', 'Unit', 'Appointment / Reference', 'Customer', 'Balance After', 'Entered By', 'Notes'];
+      const quote = (value) => {
+        let safe = String(value ?? '');
+        if (/^[=+\-@]/.test(safe)) safe = `'${safe}`;
+        return `"${safe.replaceAll('"', '""')}"`;
+      };
+      const lines = [fields, ...all.map((row) => [new Date(row.createdAt).toLocaleString(), row.item?.itemName, row.type, row.quantity, row.item?.unit, row.appointment?.appointmentId || row.reference, row.customerName, row.balanceAfter, row.performedBy?.name || row.performedByEmployee?.name, row.notes])].map((line) => line.map(quote).join(',')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([`\uFEFF${lines}`], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a'); link.href = url; link.download = `stock-movements-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url);
+      toast.success(`${all.length} movement${all.length === 1 ? '' : 's'} exported for Excel`);
+    } catch (err) { toast.error(err.message); }
+    finally { setExportBusy(false); }
+  };
 
   const columns = [
     {
@@ -332,8 +355,11 @@ export default function Inventory() {
         ) : null}
       </Modal>
 
-      <Modal open={historyOpen} title="All stock movements" onClose={() => setHistoryOpen(false)} size="lg">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-navy/55">Every stock entry and issue, including appointment-linked usage.</p><select className="input w-40" value={historyType} onChange={e=>{setHistoryType(e.target.value);loadHistory(1,e.target.value);}}><option value="">All movement types</option><option value="stock-in">Stock in</option><option value="stock-out">Stock out</option><option value="adjustment">Adjustment</option></select></div><div className="max-h-[58vh] overflow-auto"><table className="min-w-full text-left text-sm"><thead className="sticky top-0 bg-white"><tr className="border-b text-xs uppercase text-navy/50"><th className="p-2">Date</th><th className="p-2">Item</th><th className="p-2">Type</th><th className="p-2">Quantity</th><th className="p-2">Appointment / reference</th><th className="p-2">Customer</th><th className="p-2">Balance</th><th className="p-2">Entered by</th></tr></thead><tbody>{history.map(t=><tr key={t._id} className="border-b border-navy/5"><td className="p-2 whitespace-nowrap">{formatDate(t.createdAt,true)}</td><td className="p-2">{t.item?.itemName||'—'}</td><td className="p-2"><span className={t.type==='stock-in'?'text-emerald-700':'text-amber-700'}>{t.type}</span></td><td className="p-2">{t.quantity} {t.item?.unit}</td><td className="p-2">{t.appointment?.appointmentId||t.reference||'—'}</td><td className="p-2">{t.customerName||'—'}</td><td className="p-2">{t.balanceAfter}</td><td className="p-2">{t.performedBy?.name||'—'}</td></tr>)}{history.length===0&&<tr><td className="p-5 text-center text-navy/50" colSpan="8">No movements recorded yet.</td></tr>}</tbody></table></div><div className="mt-3 flex items-center justify-between"><span className="text-xs text-navy/50">Page {historyPage} of {historyPages}</span><div className="flex gap-2"><button className="btn-outline" disabled={historyPage<=1} onClick={()=>loadHistory(historyPage-1)}>Previous</button><button className="btn-outline" disabled={historyPage>=historyPages} onClick={()=>loadHistory(historyPage+1)}>Next</button></div></div>
+      <Modal open={historyOpen} title="Stock movement history" onClose={() => setHistoryOpen(false)} size="screen">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3 rounded-xl bg-mist p-3 sm:p-4"><div><p className="text-sm font-semibold text-navy">Track stock in, stock out and adjustments</p><p className="text-xs text-navy/55">Showing page {historyPage} of {historyPages} · Export includes every matching page.</p></div><div className="flex w-full flex-wrap gap-2 sm:w-auto"><select className="input min-h-11 flex-1 sm:w-44" value={historyType} onChange={e=>{setHistoryType(e.target.value);loadHistory(1,e.target.value);}}><option value="">All movement types</option><option value="stock-in">Stock in</option><option value="stock-out">Stock out</option><option value="adjustment">Adjustment</option></select><button className="btn-primary min-h-11 flex-1 sm:flex-none" onClick={exportHistory} disabled={exportBusy}><FileSpreadsheet className="h-4 w-4"/><span>{exportBusy?'Preparing…':'Export for Excel'}</span><Download className="h-4 w-4"/></button></div></div>
+        <div className="hidden max-h-[58dvh] overflow-auto rounded-xl border border-navy/10 md:block"><table className="min-w-full text-left text-sm"><thead className="sticky top-0 bg-mist"><tr className="text-xs uppercase tracking-wide text-navy/55"><th className="p-3">Date</th><th className="p-3">Item</th><th className="p-3">Movement</th><th className="p-3">Quantity</th><th className="p-3">Reference</th><th className="p-3">Customer</th><th className="p-3">Balance</th><th className="p-3">Entered by</th></tr></thead><tbody>{history.map(t=><tr key={t._id} className="border-t border-navy/5"><td className="whitespace-nowrap p-3">{formatDate(t.createdAt,true)}</td><td className="p-3 font-medium">{t.item?.itemName||'—'}</td><td className="p-3"><span className={`badge ${t.type==='stock-in'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}`}>{t.type}</span></td><td className="p-3 font-semibold">{t.quantity} {t.item?.unit}</td><td className="p-3">{t.appointment?.appointmentId||t.reference||'—'}</td><td className="p-3">{t.customerName||'—'}</td><td className="p-3">{t.balanceAfter}</td><td className="p-3">{t.performedBy?.name||t.performedByEmployee?.name||'—'}</td></tr>)}{history.length===0&&<tr><td className="p-8 text-center text-navy/50" colSpan="8">No movements recorded yet.</td></tr>}</tbody></table></div>
+        <div className="max-h-[58dvh] space-y-2 overflow-y-auto md:hidden">{history.map(t=><article key={t._id} className="rounded-xl border border-navy/10 bg-white p-3"><div className="flex items-start justify-between gap-2"><div><p className="font-semibold text-navy">{t.item?.itemName||'Inventory item'}</p><p className="mt-1 text-xs text-navy/50">{formatDate(t.createdAt,true)} · {t.appointment?.appointmentId||t.reference||'No reference'}</p></div><span className={`badge shrink-0 ${t.type==='stock-in'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}`}>{t.type}</span></div><div className="mt-3 grid grid-cols-2 gap-2 text-xs"><p><span className="text-navy/45">Quantity</span><b className="mt-0.5 block text-sm text-navy">{t.quantity} {t.item?.unit}</b></p><p><span className="text-navy/45">Balance</span><b className="mt-0.5 block text-sm text-navy">{t.balanceAfter}</b></p><p><span className="text-navy/45">Customer</span><span className="mt-0.5 block text-navy">{t.customerName||'—'}</span></p><p><span className="text-navy/45">Entered by</span><span className="mt-0.5 block text-navy">{t.performedBy?.name||t.performedByEmployee?.name||'—'}</span></p></div></article>)}{history.length===0&&<p className="rounded-xl border border-dashed p-6 text-center text-sm text-navy/50">No movements recorded yet.</p>}</div>
+        <div className="mt-4 flex items-center justify-between"><span className="text-xs text-navy/50">Page {historyPage} of {historyPages}</span><div className="flex gap-2"><button className="btn-outline min-h-10" disabled={historyPage<=1} onClick={()=>loadHistory(historyPage-1)}>Previous</button><button className="btn-outline min-h-10" disabled={historyPage>=historyPages} onClick={()=>loadHistory(historyPage+1)}>Next</button></div></div>
       </Modal>
     </>
   );

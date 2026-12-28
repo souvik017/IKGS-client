@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const configuredApiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const configuredApiUrl = (import.meta.env.VITE_PROXY_TARGET || '').replace(/\/+$/, '');
 export const API_BASE_URL = configuredApiUrl
   ? (configuredApiUrl.endsWith('/api') ? configuredApiUrl : `${configuredApiUrl}/api`)
   : '/api';
@@ -27,6 +27,12 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  // Let the browser add the multipart boundary for image uploads. Keeping the
+  // JSON default header here causes FormData requests to be serialized wrongly.
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    if (typeof config.headers?.delete === 'function') config.headers.delete('Content-Type');
+    else if (config.headers) delete config.headers['Content-Type'];
+  }
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   } else {
@@ -70,11 +76,7 @@ export const del = (url) => api.delete(url).then((r) => r.data);
 
 /** Fetch a PDF (or other blob) and trigger a download/open in a new tab. */
 export async function fetchPdf(url, { download = false } = {}) {
-  const response = await api.get(url, {
-    params: download ? { download: 1 } : undefined,
-    responseType: 'blob',
-  });
-  const blob = new Blob([response.data], { type: 'application/pdf' });
+  const blob = await fetchPdfBlob(url, { download });
   const objectUrl = URL.createObjectURL(blob);
   if (download) {
     const link = document.createElement('a');
@@ -87,6 +89,11 @@ export async function fetchPdf(url, { download = false } = {}) {
     window.open(objectUrl, '_blank', 'noopener');
   }
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+}
+
+export async function fetchPdfBlob(url, { download = false } = {}) {
+  const response = await api.get(url, { params: download ? { download: 1 } : undefined, responseType: 'blob' });
+  return new Blob([response.data], { type: 'application/pdf' });
 }
 
 /**

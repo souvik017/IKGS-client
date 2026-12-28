@@ -10,6 +10,7 @@ import Modal from '../../components/admin/Modal';
 import useResource from '../../hooks/useResource';
 import { get, post, put } from '../../lib/api';
 import { formatDate, toDateInput } from '../../lib/format';
+import MultiServiceSelect from '../../components/admin/MultiServiceSelect';
 
 const STATUSES = ['new', 'pending', 'confirmed', 'completed', 'cancelled'];
 
@@ -19,14 +20,18 @@ export default function Bookings() {
 
   const [selected, setSelected] = useState(null);
   const [employees, setEmployees] = useState([]);
+  const [services, setServices] = useState([]);
+  const [inventory, setInventory] = useState([]);
   const [convertOpen, setConvertOpen] = useState(false);
-  const [convertForm, setConvertForm] = useState({ date: '', time: '', employee: '', address: '', jobNotes: '' });
+  const [convertForm, setConvertForm] = useState({ date: '', time: '', employee: '', address: '', jobNotes: '', services: [], materials: [] });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     get('/employees', { active: 'true', limit: 100 })
       .then((res) => setEmployees(res.data))
       .catch(() => setEmployees([]));
+    get('/services', { active: 'true', limit: 100 }).then((res) => setServices(res.data)).catch(() => setServices([]));
+    get('/inventory/items', { active: 'true', limit: 100 }).then((res) => setInventory(res.data)).catch(() => setInventory([]));
   }, []);
 
   const updateStatus = async (booking, status) => {
@@ -48,6 +53,8 @@ export default function Bookings() {
       employee: '',
       address: booking.address || '',
       jobNotes: '',
+      services: (booking.services?.length ? booking.services : booking.service ? [booking.service] : []).map((s) => s?._id || s),
+      materials: [],
     });
     setConvertOpen(true);
   };
@@ -56,7 +63,10 @@ export default function Bookings() {
     e.preventDefault();
     setBusy(true);
     try {
-      await post(`/bookings/${selected._id}/convert`, convertForm);
+      await post(`/bookings/${selected._id}/convert`, {
+        ...convertForm,
+        materials: convertForm.materials.filter((line) => line.itemId && Number(line.quantity) > 0),
+      });
       toast.success('Appointment created');
       setConvertOpen(false);
       reload();
@@ -79,7 +89,7 @@ export default function Bookings() {
         </div>
       ),
     },
-    { key: 'service', header: 'Service', render: (r) => r.service?.title || '—' },
+    { key: 'service', header: 'Services', render: (r) => (r.services?.length ? r.services.map(s=>s.title).join(', ') : r.service?.title) || '—' },
     { key: 'preferredDate', header: 'Preferred', render: (r) => `${formatDate(r.preferredDate)}${r.preferredTime ? ` • ${r.preferredTime}` : ''}` },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     {
@@ -156,9 +166,17 @@ export default function Bookings() {
             </div>
             <div>
               <label className="label" htmlFor="c-time">Time</label>
-              <input id="c-time" className="input" placeholder="e.g. 10:00" value={convertForm.time} onChange={(e) => setConvertForm({ ...convertForm, time: e.target.value })} />
+              <select id="c-time" className="input" value={convertForm.time} onChange={(e) => setConvertForm({ ...convertForm, time: e.target.value })}>
+                <option value="">Use booking preference / flexible</option>
+                {Array.from({ length: 11 }, (_, index) => {
+                  const hour = index + 8;
+                  const label = `${hour > 12 ? hour - 12 : hour}:00 ${hour >= 12 ? 'PM' : 'AM'}`;
+                  return <option key={label} value={label}>{label}</option>;
+                })}
+              </select>
             </div>
           </div>
+          <MultiServiceSelect id="c-services" options={services} value={convertForm.services} onChange={(services) => setConvertForm({ ...convertForm, services })} />
           <div>
             <label className="label" htmlFor="c-address">Detailed service location *</label>
             <textarea id="c-address" required rows={2} className="input" value={convertForm.address} onChange={(e) => setConvertForm({ ...convertForm, address: e.target.value })} />
@@ -172,6 +190,15 @@ export default function Bookings() {
               ))}
             </select>
           </div>
+          <section className="space-y-3 rounded-xl border border-navy/10 p-4">
+            <div className="flex items-center justify-between"><div><h3 className="font-semibold text-navy">Inventory items</h3><p className="text-xs text-navy/55">Selected quantities will be issued from stock to this appointment.</p></div><button type="button" className="btn-ghost text-sm" onClick={() => setConvertForm({ ...convertForm, materials: [...convertForm.materials, { itemId: '', quantity: 1, notes: '' }] })}>Add item</button></div>
+            {convertForm.materials.map((line, index) => <div key={index} className="grid gap-2 sm:grid-cols-[1fr_100px_1fr_auto]">
+              <select className="input" value={line.itemId} onChange={(e) => setConvertForm({ ...convertForm, materials: convertForm.materials.map((m, i) => i === index ? { ...m, itemId: e.target.value } : m) })}><option value="">Select inventory item</option>{inventory.map((item) => <option key={item._id} value={item._id}>{item.itemName} · {item.quantity} {item.unit} available</option>)}</select>
+              <input aria-label="Quantity" type="number" min="0.01" step="0.01" className="input" value={line.quantity} onChange={(e) => setConvertForm({ ...convertForm, materials: convertForm.materials.map((m, i) => i === index ? { ...m, quantity: e.target.value } : m) })} />
+              <input aria-label="Usage notes" className="input" placeholder="Usage notes" value={line.notes} onChange={(e) => setConvertForm({ ...convertForm, materials: convertForm.materials.map((m, i) => i === index ? { ...m, notes: e.target.value } : m) })} />
+              <button type="button" className="btn-outline" onClick={() => setConvertForm({ ...convertForm, materials: convertForm.materials.filter((_, i) => i !== index) })}>Remove</button>
+            </div>)}
+          </section>
           <div>
             <label className="label" htmlFor="c-notes">Job notes</label>
             <textarea id="c-notes" rows={3} className="input" value={convertForm.jobNotes} onChange={(e) => setConvertForm({ ...convertForm, jobNotes: e.target.value })} />

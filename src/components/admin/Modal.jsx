@@ -15,7 +15,7 @@ export default function Modal({ open, title, onClose, children, footer, size = '
 
   if (!open) return null;
 
-  const sizes = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' };
+  const sizes = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-6xl', screen: 'max-w-[90vw]' };
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-navy/50 p-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] sm:p-8">
@@ -23,7 +23,7 @@ export default function Modal({ open, title, onClose, children, footer, size = '
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[calc(100dvh_-_1.5rem)] w-full flex-col ${sizes[size]} rounded-xl bg-white shadow-xl sm:max-h-[calc(100dvh_-_4rem)]`}
+        className={`flex max-h-[90dvh] w-full flex-col ${sizes[size]} rounded-xl bg-white shadow-xl`}
       >
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-navy/10 px-4 py-4 sm:px-6">
           <h2 className="text-lg font-bold text-navy">{title}</h2>

@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Send } from 'lucide-react';
 import { get, post } from '../../lib/api';
+import MultiServiceSelect from '../admin/MultiServiceSelect';
 
 export default function BookingForm() {
   const [services, setServices] = useState([]);
@@ -14,6 +15,8 @@ export default function BookingForm() {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm();
 
@@ -136,19 +139,7 @@ export default function BookingForm() {
             </p>
           ) : null}
         </div>
-        <div>
-          <label className="label" htmlFor="bk-service">
-            Required service
-          </label>
-          <select id="bk-service" className="input" disabled={servicesLoading} {...register('service')}>
-            <option value="">{servicesLoading ? 'Loading services…' : 'Select a service'}</option>
-            {services.map((s) => (
-              <option key={s._id} value={s._id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
-        </div>
+        <MultiServiceSelect id="bk-services" options={services} value={watch('services') || []} onChange={(selected) => setValue('services', selected, { shouldDirty: true })} hint={servicesLoading ? 'Loading services…' : 'Choose one or more services.'} />
       </div>
 
       <div>

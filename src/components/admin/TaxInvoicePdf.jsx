@@ -84,7 +84,7 @@ const Amt = ({ v, style, bold, size = 8, align = 'flex-end' }) => (
 );
 const date = v =>
   v ? new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-') : '—';
-const address = c => [c?.address?.street, c?.address?.city, c?.address?.state, c?.address?.zipCode].filter(Boolean).join(', ');
+const address = c => [typeof c?.address === 'string' ? c.address : c?.address?.street, c?.city || c?.address?.city, c?.state || c?.address?.state, c?.zipCode || c?.address?.zipCode, c?.country || c?.address?.country].filter(Boolean).join(', ');
 const words = n => {
   const u = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
   const t = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
@@ -127,13 +127,14 @@ const TaxRow = ({ hsn, taxable, rate, tax, totalTax, plainTotal, bold }) => {
 
 export default function TaxInvoicePdf({ invoice, settings }) {
   const items = invoice.items || [];
+  const billTo = invoice.accountDetails?.name ? invoice.accountDetails : invoice.customer || {};
   const defRate = Number(invoice.taxRate || 0);
   const taxable = Math.max(0, Number(invoice.subtotal || 0) - Number(invoice.lineDiscountTotal || 0) - Number(invoice.discount || 0));
   const tax = Number(invoice.tax || 0);
   const bizName = settings?.businessName || 'IKGS SOLUTION';
 
-  const shipName = invoice.shipTo?.name || invoice.customer?.name || '—';
-  const shipAddr = invoice.shipTo?.address || invoice.appointment?.address || address(invoice.customer);
+  const shipName = invoice.shipTo?.name || billTo.name || '—';
+  const shipAddr = invoice.shipTo?.address || invoice.appointment?.address || address(billTo);
   const pos = invoice.placeOfSupply || '19-West Bengal';
 
   // group tax by HSN/SAC
@@ -162,7 +163,7 @@ export default function TaxInvoicePdf({ invoice, settings }) {
         {/* Title row */}
         <View style={s.topRow}>
           <View style={{ width: '25%' }} />
-          <Text style={s.title}>TAX INVOICE</Text>
+          <Text style={s.title}>{invoice.billType === 'non-gst' ? 'BILL OF SUPPLY' : 'TAX INVOICE'}</Text>
           <Text style={s.copy}>(Original Copy)</Text>
         </View>
 
@@ -200,13 +201,13 @@ export default function TaxInvoicePdf({ invoice, settings }) {
             <View style={[s.halfR, s.party]}>
               <View>
                 <Text style={s.lbl}>Bill To :</Text>
-                <Text style={[s.bold, { marginBottom: 4 }]}>{invoice.customer?.name || '—'}</Text>
-                <Text style={s.small}>{address(invoice.customer) || (typeof invoice.customer?.address === 'string' ? invoice.customer.address : '') || '—'}</Text>
+                <Text style={[s.bold, { marginBottom: 4 }]}>{billTo.name || (invoice.billToType === 'cash' ? 'Cash' : '—')}</Text>
+                <Text style={s.small}>{address(billTo) || '—'}</Text>
               </View>
               <View style={s.partyBottom}>
-                <Text>Contact: {invoice.customer?.phone || '—'}</Text>
+                <Text>Contact: {billTo.phone || billTo.contactNo || '—'}</Text>
                 <Text>PoS: {pos}</Text>
-                {invoice.customer?.gstin ? <Text>GSTIN: {invoice.customer.gstin}</Text> : null}
+                {invoice.billType !== 'non-gst' && billTo.gstin ? <Text>GSTIN: {billTo.gstin}</Text> : null}
               </View>
             </View>
             <View style={[s.half, s.party]}>
@@ -296,14 +297,14 @@ export default function TaxInvoicePdf({ invoice, settings }) {
                 <Text style={s.totalAmt}>TOTAL AMOUNT</Text>
                 <Amt v={invoice.total} bold size={10} />
               </View>
-              <View style={[s.amtRow, { marginTop: 5 }]}><Text style={s.small}>Amount paid</Text><Text style={s.small}>₹ {fmt(invoice.amountPaid)}</Text></View>
-              <View style={s.amtRow}><Text style={s.small}>Balance due</Text><Text style={s.small}>₹ {fmt(invoice.balanceDue)}</Text></View>
+              {Number(invoice.amountPaid) > 0 ? <><View style={[s.amtRow, { marginTop: 5 }]}><Text style={s.small}>Amount Paid</Text><Text style={s.small}>₹ {fmt(invoice.amountPaid)}</Text></View><View style={s.amtRow}><Text style={s.small}>Balance / Amount to be Paid</Text><Text style={s.small}>₹ {fmt(invoice.balanceDue)}</Text></View></> : null}
+              {(invoice.payments || []).length ? <View style={{ marginTop: 5 }}><Text style={[s.small, s.bold]}>Payment details</Text>{invoice.payments.map((p,i)=><Text key={p._id||i} style={s.small}>{date(p.date)} · {p.mode} · ₹ {fmt(p.amount)}</Text>)}</View> : null}
               {invoice.paymentMethod === 'bank-transfer' ? <><Text style={[s.small, { marginTop: 3 }]}>Payment mode: Bank transfer · Transferred: ₹ {fmt(invoice.transferAmount)}</Text>{invoice.transferReference ? <Text style={s.small}>Transfer reference: {invoice.transferReference}</Text> : null}</> : invoice.paymentMethod ? <Text style={[s.small, { marginTop: 3 }]}>Payment mode: {invoice.paymentMethod}</Text> : null}
             </View>
           </View>
 
           {/* ===== HSN / CGST / SGST summary ===== */}
-          <View style={s.taxWrap}>
+          {invoice.billType !== 'non-gst' ? <View style={s.taxWrap}>
             <View style={{ borderWidth: B, borderColor: BORDER }}>
               {/* header */}
               <View style={s.row}>
@@ -352,7 +353,7 @@ export default function TaxInvoicePdf({ invoice, settings }) {
                 plainTotal
               />
             </View>
-          </View>
+          </View> : null}
 
           {/* ===== Terms / Declaration | Signature ===== */}
           <View style={[s.row, s.terms, { borderTopWidth: B, borderColor: BORDER }]}>
