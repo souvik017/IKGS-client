@@ -18,6 +18,7 @@ const QUICK_LINKS = [
   { to: '/gallery', label: 'Gallery' },
   { to: '/book-now', label: 'Book Now' },
   { to: '/contact', label: 'Contact' },
+  { to: '/admin/login', label: 'Admin Portal ' },
 ];
 
 export default function Footer() {
